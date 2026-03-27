@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
@@ -74,7 +74,7 @@
   .nav-btn i { font-size: 13px; }
 
   /* MAIN */
-  .main { padding: 20px; max-width: 960px; margin: 0 auto; padding-bottom: 80px; }
+  .main { padding: 20px; max-width: 960px; margin: 0 auto; padding-bottom: 20px; }
   .section { display: none; }
   .section.active { display: block; animation: fadeIn 0.2s ease; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
@@ -199,7 +199,7 @@
   .alert-warn { background: var(--yellow-bg); border: 1px solid rgba(251,191,36,0.15); color: var(--yellow); }
 
   /* SAVE BAR */
-  .save-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg-secondary); border-top: 1px solid var(--border); padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; z-index: 50; }
+  .save-bar { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg-secondary); border-top: 1px solid var(--border); padding: 12px 20px; align-items: center; justify-content: space-between; z-index: 50; }
   .save-status { font-size: 12px; color: var(--text-muted); font-family: var(--mono); display: flex; align-items: center; gap: 8px; }
   .save-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
@@ -237,13 +237,22 @@
   .list-row { cursor: grab; }
   .list-row:active { cursor: grabbing; }
 
+  .expense-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  @media (max-width: 768px) {
+    .expense-grid { grid-template-columns: 1fr; }
+    .cards-row-3 { grid-template-columns: 1fr 1fr; }
+  }
+
   @media (max-width: 640px) {
-    .cards-row { grid-template-columns: 1fr 1fr; }
-    .cards-row-3 { grid-template-columns: 1fr 1fr 1fr; }
+    .cards-row, .cards-row-3 { grid-template-columns: 1fr; }
     .stat-card-value { font-size: 18px; }
     .data-table th, .data-table td { padding: 8px 6px; font-size: 12px; }
-    .pool-stats { gap: 10px; }
-    .main { padding: 12px; }
+    .pool-stats { gap: 10px; flex-wrap: wrap; }
+    .main { padding: 12px; padding-bottom: 12px; }
+    .form-row { grid-template-columns: 1fr; }
+    .header { padding: 12px 16px; }
+    .modal { padding: 16px; }
   }
 </style>
 </head>
@@ -308,7 +317,7 @@
   <!-- EXPENSES -->
   <div class="section" id="tab-expenses">
     <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> Ödeme durumunu güncellemek için kutucuğa tıkla.</div>
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+    <div class="expense-grid">
       <div class="panel" style="margin-bottom:0">
         <div class="panel-header">
           <div class="panel-title"><i class="fa-solid fa-lock"></i> Sabit Giderler</div>
@@ -488,7 +497,7 @@
 <div class="modal-overlay" id="iconPickerModal">
   <div class="modal" style="max-width:320px;">
     <div class="modal-title"><span><i class="fa-solid fa-icons" style="color:var(--accent);margin-right:8px"></i>İkon Seç</span><div class="modal-close" onclick="closeModal('iconPickerModal')"><i class="fa-solid fa-xmark"></i></div></div>
-    <div class="icon-grid" id="icon-picker-grid" style="display:grid;grid-template-columns:repeat(5, 1fr);gap:10px;margin-top:15px">
+    <div class="icon-grid" id="icon-picker-grid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(40px, 1fr));gap:10px;margin-top:15px">
       <!-- Icons populated by JS -->
     </div>
   </div>
