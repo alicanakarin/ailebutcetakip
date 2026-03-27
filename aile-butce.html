@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aile Bütçe Takip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-database-compat.js"></script>
+<style>
+  :root {
+    --bg-primary: #09090b;
+    --bg-secondary: #18181b;
+    --bg-tertiary: #27272a;
+    --bg-hover: #3f3f46;
+    --border: #27272a;
+    --border-light: #3f3f46;
+    --text-primary: #fafafa;
+    --text-secondary: #a1a1aa;
+    --text-muted: #71717a;
+    --green: #4ade80;
+    --green-bg: rgba(74,222,128,0.1);
+    --red: #f87171;
+    --red-bg: rgba(248,113,113,0.1);
+    --yellow: #fbbf24;
+    --yellow-bg: rgba(251,191,36,0.1);
+    --blue: #60a5fa;
+    --blue-bg: rgba(96,165,250,0.1);
+    --purple: #a78bfa;
+    --purple-bg: rgba(167,139,250,0.1);
+    --accent: #a78bfa;
+    --accent-bg: rgba(167,139,250,0.08);
+    --font: 'Inter', -apple-system, sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --radius-xs: 6px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg-primary); color: var(--text-primary); font-family: var(--font); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+  /* HEADER */
+  .header {
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+  .header-brand { display: flex; align-items: center; gap: 12px; }
+  .logo-icon { width: 36px; height: 36px; background: linear-gradient(135deg, #7c3aed, #6366f1); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px; color: white; }
+  .brand-name { font-size: 17px; font-weight: 800; color: var(--text-primary); letter-spacing: -0.3px; }
+  .brand-sub { font-size: 10px; color: var(--text-muted); font-family: var(--mono); display: block; letter-spacing: 0.5px; margin-top: 1px; }
+  .header-date { font-family: var(--mono); font-size: 11px; color: var(--text-muted); text-align: right; line-height: 1.5; }
+
+  /* NAV */
+  .nav { background: var(--bg-secondary); border-bottom: 1px solid var(--border); display: flex; overflow-x: auto; scrollbar-width: none; padding: 0 16px; gap: 4px; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav-btn {
+    flex-shrink: 0; padding: 12px 16px; background: transparent; border: none;
+    color: var(--text-muted); font-family: var(--font); font-size: 13px; font-weight: 600;
+    cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s;
+    white-space: nowrap; display: flex; align-items: center; gap: 6px;
+  }
+  .nav-btn.active { color: var(--text-primary); border-bottom-color: var(--accent); }
+  .nav-btn:hover:not(.active) { color: var(--text-secondary); }
+  .nav-btn i { font-size: 13px; }
+
+  /* MAIN */
+  .main { padding: 20px; max-width: 960px; margin: 0 auto; padding-bottom: 80px; }
+  .section { display: none; }
+  .section.active { display: block; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* CARDS */
+  .cards-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
+  .cards-row-3 { grid-template-columns: repeat(3, 1fr); }
+  .stat-card {
+    background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 18px; position: relative;
+  }
+  .stat-card-label { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .stat-card-label i { font-size: 12px; }
+  .stat-card-value { font-size: 22px; font-weight: 800; font-family: var(--mono); letter-spacing: -0.5px; }
+  .stat-card-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+  .text-green { color: var(--green); } .text-red { color: var(--red); }
+  .text-yellow { color: var(--yellow); } .text-blue { color: var(--blue); }
+  .text-purple { color: var(--purple); }
+
+  /* PANEL */
+  .panel {
+    background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; margin-bottom: 16px;
+  }
+  .panel-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .panel-title { font-size: 13px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 8px; }
+  .panel-title i { color: var(--accent); font-size: 14px; }
+
+  /* LIST ROWS */
+  .list-row {
+    display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border);
+    gap: 12px; transition: background 0.1s;
+  }
+  .list-row:last-child { border-bottom: none; }
+  .list-icon { width: 36px; height: 36px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+  .list-info { flex: 1; min-width: 0; }
+  .list-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .list-amount { font-family: var(--mono); font-size: 14px; font-weight: 600; white-space: nowrap; text-align: right; min-width: 80px; }
+  .list-actions { display: flex; gap: 4px; flex-shrink: 0; }
+
+  /* CHECK BOX */
+  .check-box {
+    width: 28px; height: 28px; border-radius: var(--radius-xs); border: 1.5px solid var(--border-light);
+    background: transparent; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: all 0.15s; flex-shrink: 0; font-size: 12px; color: transparent;
+  }
+  .check-box.checked { background: var(--green-bg); border-color: var(--green); color: var(--green); }
+  .list-row.done .list-name { text-decoration: line-through; color: var(--text-muted); }
+
+  /* ICON BUTTON */
+  .icon-btn {
+    width: 30px; height: 30px; border-radius: var(--radius-xs);
+    border: 1px solid var(--border); background: transparent; color: var(--text-muted);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    font-size: 12px; transition: all 0.15s; flex-shrink: 0;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+  .icon-btn-danger:hover { border-color: var(--red); color: var(--red); background: var(--red-bg); }
+
+  /* BUTTONS */
+  .btn { padding: 8px 16px; border-radius: var(--radius-xs); border: none; font-family: var(--font); font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: #7c3aed; color: white; }
+  .btn-primary:hover { background: #6d28d9; }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+  /* BADGE */
+  .badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-family: var(--mono); font-weight: 600; }
+  .badge-green { background: var(--green-bg); color: var(--green); }
+  .badge-yellow { background: var(--yellow-bg); color: var(--yellow); }
+  .badge-red { background: var(--red-bg); color: var(--red); }
+
+  /* PROGRESS */
+  .progress { height: 4px; background: var(--bg-tertiary); border-radius: 4px; overflow: hidden; margin-top: 6px; }
+  .progress-bar { height: 100%; border-radius: 4px; transition: width 0.4s ease; }
+
+  /* MONTH CHIP */
+  .month-nav { display: inline-flex; align-items: center; gap: 8px; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 999px; padding: 6px 16px; font-size: 13px; font-family: var(--mono); font-weight: 600; color: var(--text-secondary); margin-bottom: 16px; user-select: none; }
+  .month-arrow { cursor: pointer; padding: 4px; color: var(--text-muted); transition: color 0.15s; font-size: 12px; }
+  .month-arrow:hover { color: var(--text-primary); }
+
+  /* TABLE */
+  .data-table { width: 100%; border-collapse: collapse; }
+  .data-table th { font-size: 11px; font-family: var(--mono); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); font-weight: 600; }
+  .data-table td { padding: 12px 12px; font-size: 13px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table .owner-cell { display: flex; align-items: center; gap: 8px; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+
+  /* FILTER TAGS */
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .filter-chip { padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: transparent; color: var(--text-muted); transition: all 0.15s; display: inline-flex; align-items: center; gap: 5px; }
+  .filter-chip:hover { border-color: var(--accent); color: var(--text-secondary); }
+  .filter-chip.active { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+
+  /* OWNER TAGS */
+  .owner-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .owner-tag { padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1.5px solid var(--border); background: transparent; color: var(--text-muted); transition: all 0.15s; }
+  .owner-tag:hover { border-color: var(--accent); color: var(--text-secondary); }
+  .owner-tag.selected { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+
+  /* TIMELINE */
+  .timeline { position: relative; padding-left: 24px; }
+  .timeline::before { content: ''; position: absolute; left: 8px; top: 8px; bottom: 8px; width: 2px; background: var(--border); border-radius: 2px; }
+  .tl-item { position: relative; padding: 0 0 20px 20px; }
+  .tl-dot { position: absolute; left: -16px; top: 4px; width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 8px; z-index: 1; }
+  .tl-dot-done { background: var(--green); color: white; }
+  .tl-dot-soon { background: var(--yellow); color: #000; }
+  .tl-dot-future { background: var(--bg-tertiary); border: 2px solid var(--border-light); color: var(--text-muted); }
+  .tl-dot-star { background: linear-gradient(135deg, #7c3aed, #6366f1); color: white; font-size: 9px; }
+  .tl-title { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+  .tl-meta { font-size: 12px; color: var(--text-muted); font-family: var(--mono); }
+  .tl-highlight { background: var(--purple-bg); border: 1px solid rgba(167,139,250,0.2); border-radius: var(--radius-xs); padding: 8px 12px; margin-top: 8px; }
+  .tl-highlight-text { font-size: 12px; color: var(--accent); font-weight: 600; }
+
+  /* CHART */
+  .chart-box { position: relative; height: 180px; margin-top: 8px; }
+
+  /* ALERT */
+  .alert { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: var(--radius-sm); margin-bottom: 16px; font-size: 13px; font-weight: 500; }
+  .alert-info { background: var(--blue-bg); border: 1px solid rgba(96,165,250,0.15); color: var(--blue); }
+  .alert-warn { background: var(--yellow-bg); border: 1px solid rgba(251,191,36,0.15); color: var(--yellow); }
+
+  /* SAVE BAR */
+  .save-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg-secondary); border-top: 1px solid var(--border); padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; z-index: 50; }
+  .save-status { font-size: 12px; color: var(--text-muted); font-family: var(--mono); display: flex; align-items: center; gap: 8px; }
+  .save-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  /* MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); z-index: 200; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; }
+  .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; }
+  .modal-close { background: transparent; border: 1px solid var(--border); border-radius: var(--radius-xs); width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-muted); font-size: 14px; transition: all 0.15s; }
+  .modal-close:hover { color: var(--text-primary); border-color: var(--text-muted); }
+  .form-group { margin-bottom: 14px; }
+  .form-label { font-size: 12px; color: var(--text-muted); font-weight: 600; display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.3px; }
+  .form-input { width: 100%; background: var(--bg-primary); border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 10px 14px; color: var(--text-primary); font-family: var(--font); font-size: 14px; outline: none; transition: border-color 0.15s; }
+  .form-input:focus { border-color: var(--accent); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* POOL */
+  .pool-row { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .pool-row:last-child { border-bottom: none; }
+  .pool-avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; flex-shrink: 0; }
+  .pool-info { flex: 1; }
+  .pool-name { font-size: 14px; font-weight: 600; }
+  .pool-pct { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .pool-stats { display: flex; gap: 16px; align-items: center; }
+  .pool-stat { text-align: right; }
+  .pool-stat-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.3px; font-weight: 600; }
+  .pool-stat-value { font-size: 13px; font-weight: 600; font-family: var(--mono); margin-top: 2px; }
+
+  .empty-state { text-align: center; padding: 32px; color: var(--text-muted); font-size: 13px; }
+
+  /* SORTABLE GHOST */
+  .sortable-ghost { opacity: 0.4; background: var(--bg-hover) !important; }
+  .sortable-drag { cursor: grabbing !important; }
+  .list-row { cursor: grab; }
+  .list-row:active { cursor: grabbing; }
+
+  @media (max-width: 640px) {
+    .cards-row { grid-template-columns: 1fr 1fr; }
+    .cards-row-3 { grid-template-columns: 1fr 1fr 1fr; }
+    .stat-card-value { font-size: 18px; }
+    .data-table th, .data-table td { padding: 8px 6px; font-size: 12px; }
+    .pool-stats { gap: 10px; }
+    .main { padding: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-brand">
+    <div class="logo-icon"><i class="fa-solid fa-wallet"></i></div>
+    <div>
+      <div class="brand-name">AileBütçe</div>
+      <span class="brand-sub">FİNANSAL TAKİP</span>
+    </div>
+  </div>
+  <div class="header-date" id="headerDate"></div>
+</header>
+
+<nav class="nav">
+  <button class="nav-btn active" onclick="showTab('dashboard', this)"><i class="fa-solid fa-chart-pie"></i> Özet</button>
+  <button class="nav-btn" onclick="showTab('income', this)"><i class="fa-solid fa-wallet"></i> Gelir</button>
+  <button class="nav-btn" onclick="showTab('expenses', this)"><i class="fa-solid fa-receipt"></i> Gider</button>
+  <button class="nav-btn" onclick="showTab('debts', this)"><i class="fa-solid fa-building-columns"></i> Borçlar</button>
+  <button class="nav-btn" onclick="showTab('timeline', this)"><i class="fa-solid fa-calendar-check"></i> Borçların Bitişi</button>
+  <button class="nav-btn" onclick="showTab('mutfak', this)"><i class="fa-solid fa-utensils"></i> Mutfak Havuzu</button>
+</nav>
+
+<main class="main">
+
+  <!-- DASHBOARD -->
+  <div class="section active" id="tab-dashboard">
+    <div class="month-nav">
+      <i class="fa-solid fa-chevron-left month-arrow" onclick="changeMonth(-1)"></i>
+      <i class="fa-regular fa-calendar" style="color:var(--accent)"></i>
+      <span id="currentMonth"></span>
+      <i class="fa-solid fa-chevron-right month-arrow" onclick="changeMonth(1)"></i>
+    </div>
+    <div class="cards-row">
+      <div class="stat-card"><div class="stat-card-label"><i class="fa-solid fa-arrow-up" style="color:var(--green)"></i> Toplam Gelir</div><div class="stat-card-value text-green" id="c-total-income">0 ₺</div><div class="stat-card-sub">Bu ayki toplam</div></div>
+      <div class="stat-card"><div class="stat-card-label"><i class="fa-solid fa-arrow-down" style="color:var(--red)"></i> Toplam Gider</div><div class="stat-card-value text-red" id="c-total-expense">0 ₺</div><div class="stat-card-sub">Bu ayki toplam</div></div>
+      <div class="stat-card"><div class="stat-card-label"><i class="fa-solid fa-check-circle" style="color:var(--blue)"></i> Ödenen</div><div class="stat-card-value text-blue" id="c-paid">0 ₺</div><div class="stat-card-sub" id="c-paid-pct">%0 tamamlandı</div></div>
+      <div class="stat-card"><div class="stat-card-label"><i class="fa-solid fa-hourglass-half" style="color:var(--yellow)"></i> Kalan</div><div class="stat-card-value text-yellow" id="c-remaining">0 ₺</div><div class="stat-card-sub" id="c-remaining-count">0 kalem bekliyor</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title"><i class="fa-solid fa-chart-bar"></i> Gider Dağılımı</div>
+      <div class="chart-box"><canvas id="expenseChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- INCOME -->
+  <div class="section" id="tab-income">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><i class="fa-solid fa-arrow-trend-up"></i> Gelir Listesi</div>
+        <button class="btn btn-primary btn-sm" onclick="openAddIncome()"><i class="fa-solid fa-plus"></i> Ekle</button>
+      </div>
+      <div id="income-rows"></div>
+    </div>
+    <div class="cards-row" style="grid-template-columns:1fr;">
+      <div class="stat-card"><div class="stat-card-label"><i class="fa-solid fa-arrow-up" style="color:var(--green)"></i> Toplam Gelir</div><div class="stat-card-value text-green" id="income-total">0 ₺</div><div class="stat-card-sub">Bu ayki toplam gelir</div></div>
+    </div>
+  </div>
+
+  <!-- EXPENSES -->
+  <div class="section" id="tab-expenses">
+    <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> Ödeme durumunu güncellemek için kutucuğa tıkla.</div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+      <div class="panel" style="margin-bottom:0">
+        <div class="panel-header">
+          <div class="panel-title"><i class="fa-solid fa-lock"></i> Sabit Giderler</div>
+          <button class="btn btn-primary btn-sm" onclick="openAddExpense('fixed')"><i class="fa-solid fa-plus"></i> Ekle</button>
+        </div>
+        <div id="fixed-expense-rows"></div>
+      </div>
+      <div class="panel" style="margin-bottom:0">
+        <div class="panel-header">
+          <div class="panel-title"><i class="fa-solid fa-bolt"></i> Değişken Giderler</div>
+          <button class="btn btn-primary btn-sm" onclick="openAddExpense('variable')"><i class="fa-solid fa-plus"></i> Ekle</button>
+        </div>
+        <div id="variable-expense-rows"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEBTS -->
+  <div class="section" id="tab-debts">
+    <div class="alert alert-warn"><i class="fa-solid fa-triangle-exclamation"></i> Taksit sayıları güncel tutun — Borçların Bitişi çizelgesi buradan hesaplanıyor.</div>
+    <div class="filter-bar" id="debt-filter-tags">
+      <button class="filter-chip active" onclick="filterDebts('Tümü', this)"><i class="fa-solid fa-list"></i> Tümü</button>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><i class="fa-solid fa-credit-card"></i> Kredi &amp; Taksit Takibi</div>
+        <button class="btn btn-primary btn-sm" onclick="openAddDebt()"><i class="fa-solid fa-plus"></i> Borç Ekle</button>
+      </div>
+      <div style="overflow-x:auto"><table class="data-table" id="debt-table-body"></table></div>
+    </div>
+    <div class="cards-row">
+      <div class="stat-card"><div class="stat-card-label"><i class="fa-solid fa-coins" style="color:var(--red)"></i> Toplam Borç</div><div class="stat-card-value text-red" id="d-total">0 ₺</div><div class="stat-card-sub" id="d-total-sub">Tüm yükümlülükler</div></div>
+      <div class="stat-card"><div class="stat-card-label"><i class="fa-solid fa-calendar-days" style="color:var(--yellow)"></i> Aylık Taksit</div><div class="stat-card-value text-yellow" id="d-monthly">0 ₺</div><div class="stat-card-sub" id="d-monthly-sub">Bu ay ödenmesi gereken</div></div>
+    </div>
+  </div>
+
+  <!-- TIMELINE -->
+  <div class="section" id="tab-timeline">
+    <div class="panel">
+      <div class="panel-title" style="margin-bottom:16px"><i class="fa-solid fa-calendar-check" style="color:var(--yellow)"></i> Borç Bitiş Takvimi</div>
+      <div class="timeline" id="timeline-content"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title" style="margin-bottom:8px"><i class="fa-solid fa-chart-line"></i> Aylık Yük Projeksiyonu</div>
+      <div class="chart-box" style="height:200px"><canvas id="projectionChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- MUTFAK HAVUZU -->
+  <div class="section" id="tab-mutfak">
+    <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> Kişilerin ödedikleri tutarları güncellemek için düzenle butonunu kullan.</div>
+    <div class="cards-row cards-row-3">
+      <div class="stat-card">
+        <div class="stat-card-label" style="justify-content:space-between;width:100%">
+          <span><i class="fa-solid fa-basket-shopping" style="color:var(--yellow)"></i> Toplam Bütçe</span>
+          <button class="icon-btn" style="width:20px;height:20px;font-size:10px;border:none;" onclick="openEditPoolBudget()" title="Bütçeyi Düzenle"><i class="fa-solid fa-pen"></i></button>
+        </div>
+        <div class="stat-card-value text-yellow" id="pool-total-budget">0 ₺</div><div class="stat-card-sub">Mutfak havuzu</div>
+      </div>
+      <div class="stat-card"><div class="stat-card-label"><i class="fa-solid fa-check" style="color:var(--green)"></i> Ödenen</div><div class="stat-card-value text-green" id="pool-total-paid">0 ₺</div><div class="stat-card-sub">Havuza giren</div></div>
+      <div class="stat-card"><div class="stat-card-label"><i class="fa-solid fa-hourglass-half" style="color:var(--red)"></i> Kalan</div><div class="stat-card-value text-red" id="pool-total-remaining">0 ₺</div><div class="stat-card-sub">Toplanması gereken</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><i class="fa-solid fa-users"></i> Kişi Bazlı Durum</div>
+        <button class="btn btn-primary btn-sm" onclick="openAddPoolMember()"><i class="fa-solid fa-plus"></i> Kişi Ekle</button>
+      </div>
+      <div id="pool-member-rows"></div>
+    </div>
+  </div>
+
+</main>
+
+<div class="save-bar">
+  <div class="save-status"><div class="save-dot"></div> <span id="saveStatus">Otomatik kayıt açık</span></div>
+  <button class="btn btn-primary" onclick="saveData()"><i class="fa-solid fa-floppy-disk"></i> Kaydet</button>
+</div>
+
+<!-- EDIT DEBT MODAL -->
+<div class="modal-overlay" id="editDebtModal">
+  <div class="modal">
+    <div class="modal-title"><span><i class="fa-solid fa-pen" style="color:var(--accent);margin-right:8px"></i>Borç Düzenle</span><div class="modal-close" onclick="closeModal('editDebtModal')"><i class="fa-solid fa-xmark"></i></div></div>
+    <div class="form-group"><label class="form-label">Borç Adı</label><input class="form-input" id="edit-debt-name" type="text"></div>
+    <div class="form-group"><label class="form-label">Kimin Borcu</label><input type="hidden" id="edit-debt-owner"><div class="owner-tags" id="owner-tag-list"></div></div>
+    <div class="form-group"><label class="form-label">Tür</label><input class="form-input" id="edit-debt-type" type="text"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Aylık Taksit (₺)</label><input class="form-input" id="edit-debt-monthly" type="number"></div>
+      <div class="form-group"><label class="form-label">Kalan Taksit (Ay)</label><input class="form-input" id="edit-debt-remaining" type="number"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Toplam Taksit Sayısı</label><input class="form-input" id="edit-debt-total" type="number"></div>
+    <div style="display:flex;gap:8px;margin-top:20px">
+      <button class="btn btn-primary" style="flex:1" onclick="saveDebtEdit()"><i class="fa-solid fa-check"></i> Kaydet</button>
+      <button class="btn" style="background:var(--bg-tertiary);color:var(--text-secondary);border:1px solid var(--border)" onclick="closeModal('editDebtModal')">İptal</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT POOL MODAL -->
+<div class="modal-overlay" id="editPoolModal">
+  <div class="modal">
+    <div class="modal-title"><span><i class="fa-solid fa-utensils" style="color:var(--accent);margin-right:8px"></i>Ödeme Güncelle</span><div class="modal-close" onclick="closeModal('editPoolModal')"><i class="fa-solid fa-xmark"></i></div></div>
+    <div class="form-group"><label class="form-label">Kişi</label><input class="form-input" id="edit-pool-member" type="text" readonly style="color:var(--text-muted)"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Ödemesi Gereken (₺)</label><input class="form-input" id="edit-pool-required" type="number"></div>
+      <div class="form-group"><label class="form-label">Ödediği (₺)</label><input class="form-input" id="edit-pool-paid" type="number"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:20px">
+      <button class="btn btn-primary" style="flex:1" onclick="savePoolEdit()"><i class="fa-solid fa-check"></i> Kaydet</button>
+      <button class="btn" style="background:var(--bg-tertiary);color:var(--text-secondary);border:1px solid var(--border)" onclick="closeModal('editPoolModal')">İptal</button>
+    </div>
+  </div>
+</div>
+
+<!-- INCOME MODAL -->
+<div class="modal-overlay" id="incomeModal">
+  <div class="modal">
+    <div class="modal-title"><span><i class="fa-solid fa-wallet" style="color:var(--green);margin-right:8px"></i><span id="income-modal-title">Gelir Ekle</span></span><div class="modal-close" onclick="closeModal('incomeModal')"><i class="fa-solid fa-xmark"></i></div></div>
+    <div class="form-group"><label class="form-label">Gelir Adı</label><input class="form-input" id="income-name" type="text" placeholder="Örn: Selçuk Maaş"></div>
+    <div class="form-group"><label class="form-label">Tutar (₺)</label><input class="form-input" id="income-amount" type="number" placeholder="20000"></div>
+    <div style="display:flex;gap:8px;margin-top:20px">
+      <button class="btn btn-primary" style="flex:1" onclick="saveIncome()"><i class="fa-solid fa-check"></i> Kaydet</button>
+      <button class="btn" style="background:var(--bg-tertiary);color:var(--text-secondary);border:1px solid var(--border)" onclick="closeModal('incomeModal')">İptal</button>
+    </div>
+  </div>
+</div>
+
+<!-- EXPENSE MODAL -->
+<div class="modal-overlay" id="expenseModal">
+  <div class="modal">
+    <div class="modal-title"><span id="expense-modal-title"><i class="fa-solid fa-plus" style="color:var(--accent);margin-right:8px"></i>Gider Ekle</span><div class="modal-close" onclick="closeModal('expenseModal')"><i class="fa-solid fa-xmark"></i></div></div>
+    <div class="form-group"><label class="form-label">İkon ve Gider Adı</label>
+      <div style="display:flex; gap: 10px;">
+        <div id="expense-modal-icon-btn" onclick="openIconPicker()" style="width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;transition:all 0.2s;flex-shrink:0;">
+          <i class="fa-solid fa-bolt"></i>
+        </div>
+        <input class="form-input" id="expense-name" type="text" placeholder="Örn: Elektrik" style="flex:1">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Tutar (₺)</label><input class="form-input" id="expense-amount" type="number" placeholder="0"></div>
+      <div class="form-group"><label class="form-label">Ödeyen</label><input class="form-input" id="expense-payer" type="text" placeholder="Örn: Selçuk"></div>
+    </div>
+    <input type="hidden" id="expense-category"><input type="hidden" id="expense-edit-id">
+    <div style="display:flex;gap:8px;margin-top:20px">
+      <button class="btn btn-primary" style="flex:1" onclick="saveExpense()"><i class="fa-solid fa-check"></i> Kaydet</button>
+      <button class="btn" style="background:var(--bg-tertiary);color:var(--text-secondary);border:1px solid var(--border)" onclick="closeModal('expenseModal')">İptal</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD POOL MEMBER MODAL -->
+<div class="modal-overlay" id="addPoolMemberModal">
+  <div class="modal">
+    <div class="modal-title"><span><i class="fa-solid fa-user-plus" style="color:var(--accent);margin-right:8px"></i>Kişi Ekle</span><div class="modal-close" onclick="closeModal('addPoolMemberModal')"><i class="fa-solid fa-xmark"></i></div></div>
+    <div class="form-group"><label class="form-label">Kişi Adı</label><input class="form-input" id="new-pool-member-name" type="text" placeholder="Örn: Selçuk"></div>
+    <div style="display:flex;gap:8px;margin-top:20px">
+      <button class="btn btn-primary" style="flex:1" onclick="saveNewPoolMember()"><i class="fa-solid fa-check"></i> Ekle</button>
+      <button class="btn" style="background:var(--bg-tertiary);color:var(--text-secondary);border:1px solid var(--border)" onclick="closeModal('addPoolMemberModal')">İptal</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT POOL BUDGET MODAL -->
+<div class="modal-overlay" id="editPoolBudgetModal">
+  <div class="modal">
+    <div class="modal-title"><span><i class="fa-solid fa-bullseye" style="color:var(--yellow);margin-right:8px"></i>Bütçe Ayarla</span><div class="modal-close" onclick="closeModal('editPoolBudgetModal')"><i class="fa-solid fa-xmark"></i></div></div>
+    <div class="form-group"><label class="form-label">Bu Ayki Toplam Bütçe (₺)</label><input class="form-input" id="edit-pool-budget-amount" type="number"></div>
+    <div class="alert alert-info" style="margin-top:10px;"><i class="fa-solid fa-circle-info"></i> Bütçeyi değiştirdiğinde, ödemesi gereken tutarlar eşit şekilde güncellenir. Tabi kişilere özel bir tutar girmediysen.</div>
+    <div style="display:flex;gap:8px;margin-top:20px">
+      <button class="btn btn-primary" style="flex:1" onclick="savePoolBudget()"><i class="fa-solid fa-check"></i> Kaydet</button>
+      <button class="btn" style="background:var(--bg-tertiary);color:var(--text-secondary);border:1px solid var(--border)" onclick="closeModal('editPoolBudgetModal')">İptal</button>
+    </div>
+  </div>
+</div>
+
+<!-- ICON PICKER MODAL -->
+<div class="modal-overlay" id="iconPickerModal">
+  <div class="modal" style="max-width:320px;">
+    <div class="modal-title"><span><i class="fa-solid fa-icons" style="color:var(--accent);margin-right:8px"></i>İkon Seç</span><div class="modal-close" onclick="closeModal('iconPickerModal')"><i class="fa-solid fa-xmark"></i></div></div>
+    <div class="icon-grid" id="icon-picker-grid" style="display:grid;grid-template-columns:repeat(5, 1fr);gap:10px;margin-top:15px">
+      <!-- Icons populated by JS -->
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script src="app2.js"></script>
+</body>
+</html>
